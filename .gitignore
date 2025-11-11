@@ -1,0 +1,6 @@
+bun.lock
+node_modules
+.env
+.env.local
+/.cursor
+hoppa-example

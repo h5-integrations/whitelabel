@@ -1,0 +1,72 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="X-UA-Compatible" content="ie=edge" />
+    <title>Elife Widget - Booking</title>
+</head>
+<body onload="launchBooking()">
+    <script src="https://{{BASE_URL}}/bootstrap-{{VERSION}}.iife.js"></script>
+    <script>
+        async function launchBooking() {
+            const params = new URLSearchParams(window.location.search);
+            const currency = params.get('currency');
+            const locale = params.get('locale');
+
+            const searchDataString = localStorage.getItem('searchResultData');
+            // Clear the data from localStorage immediately after retrieving it
+            localStorage.removeItem('searchResultData');
+
+            if (!searchDataString || !currency || !locale) {
+                console.error("Missing booking information from previous page");
+                document.getElementById('wd-elife-book').innerText = "Error: Missing booking information.";
+                return;
+            }
+
+            const searchData = JSON.parse(searchDataString);
+
+            try {
+                const payload = {
+                    currency: currency,
+                    agent_ref: '',
+                    payload: searchData,
+                    locale: locale,
+                };
+
+                const tokenResponse = await fetch('/api/token', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!tokenResponse.ok) {
+                    throw new Error(`Failed to get book token: ${tokenResponse.statusText}`);
+                }
+
+                const tokenData = await tokenResponse.json();
+                const { auth_token, payload_hash } = tokenData.responsePayload;
+
+                const hoppaInstance = new window.hoppa({
+                    document,
+                    global: window,
+                    environment: "sandbox",
+                });
+
+                hoppaInstance.launchBookWidget({
+                    resource_token: auth_token,
+                    hash: payload_hash,
+                    target_dom_id: 'wd-elife-book',
+                    data: payload,
+                    events: function (props) {
+                        console.log('Booking Widget Event:', props);
+                    },
+                });
+            } catch (error) {
+                console.error('Unable to initialize book widget:', error);
+                document.getElementById('wd-elife-book').innerText = "Error: Could not load booking widget.";
+            }
+        }
+    </script>
+    <div id="wd-elife-book"></div>
+</body>
+</html>

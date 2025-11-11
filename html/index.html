@@ -1,0 +1,81 @@
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="X-UA-Compatible" content="ie=edge" />
+    <title>Elife Widget implementation</title>
+  </head>
+  <body onload="launchSearch()">
+    <script src="https://{{BASE_URL}}/bootstrap-{{VERSION}}.iife.js"></script>
+    <script>
+        let elifeInstance = null;
+        let currentResourceToken = null;
+        let currentLocale = 'en';
+        let currentCurrency = 'GBP';
+
+        async function launchSearch() {
+            try {
+                const response = await fetch('/api/token', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        currency: 'GBP',
+                        products: ["ride", "trains"],
+                        locale: 'en'
+                    })
+                });
+                if (!response.ok) {
+                    throw new Error(`Failed to get token: ${response.statusText}`);
+                }
+                const data = await response.json();
+                const locale = 'en';
+                const currency = 'GBP';
+                const payload_hash = data.responsePayload.payload_hash;
+                const resource_token = data.responsePayload.auth_token;
+
+                currentResourceToken = resource_token;
+                currentLocale = locale;
+                currentCurrency = currency;
+
+                const isBrowser = typeof window !== "undefined" && typeof document !== "undefined";
+                const environment = "sandbox";
+
+                if (isBrowser && window.hoppa) {
+                    elifeInstance = new window.hoppa({
+                        document,
+                        global: window,
+                        environment,
+                    });
+
+                    elifeInstance.launchSearchWidget({
+                        resource_token,
+                        hash: payload_hash,
+                        target_dom_id: "wd-hoppa-search",
+                        data: {
+                            currency,
+                            products: ["ride", "trains"],
+                            locale,
+                        },
+                        settings: {},
+                        events: function (props) {
+                            console.log('Elife Widget Event:', props);
+                            
+                            if (props.status === 'SEARCH_CREATED' && props.data) {
+                                // Store the entire search result data in localStorage
+                                localStorage.setItem('searchResultData', JSON.stringify(props.data));
+                                // Redirect to the booking page
+                                window.location.href = `/booking?currency=${currentCurrency}&locale=${currentLocale}`;
+                            }
+                        },
+                    });
+                }
+            } catch (error) {
+                console.error("Failed to launch search widget:", error);
+            }
+        }
+    </script>
+    <div id="wd-elife-search"></div>
+    <div id="wd-elife-book"></div>
+    <div id="wd-elife-manage-book"></div>
+  </body>
+</html>
